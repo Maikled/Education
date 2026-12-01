@@ -1,16 +1,19 @@
 ﻿using Contracts.Errors;
 using CSharpFunctionalExtensions;
 using Domain.Entities.ValueObjects;
+using Domain.Interfaces;
 
 namespace Domain.Entities
 {
-    public class Location
+    public class Location : ISoftDeletable
     {
         public Guid Id { get; private set; }
         public Name Name { get; private set; } = null!;
         public Address Address { get; private set; } = null!;
         public DateTime CreatedAt { get; private set; }
         public DateTime? UpdatedAt { get; private set; }
+        public bool IsDeleted { get; private set; }
+        public DateTime? DeletedAt { get; private set; }
 
         private Location() { } // Required by EF Core
 
@@ -57,6 +60,17 @@ namespace Domain.Entities
         private static UnitResult<AppError> ValidateAddress(Address address)
         {
             return UnitResult.FailureIf(address == null, AppError.Validation("location.address", "Location address cannot be null."));
+        }
+
+        public UnitResult<AppError> Delete()
+        {
+            if (IsDeleted)
+                return UnitResult.Failure(AppError.Validation("location", "Location is already deleted."));
+
+            IsDeleted = true;
+            DeletedAt = DateTime.UtcNow;
+
+            return UnitResult.Success<AppError>();
         }
     }
 }

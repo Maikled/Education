@@ -11,13 +11,24 @@ using Dapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Infrastructure.Postgres.Cleanup;
+using Microsoft.Extensions.Configuration;
 
 namespace Infrastructure.Postgres
 {
     public static class DependencyInjection
     {
-        public static IServiceCollection AddInfrastructurePostgresServices(this IServiceCollection services, string connectionString)
+        public static IServiceCollection AddInfrastructurePostgresServices(this IServiceCollection services, IConfiguration configuration, string connectionString)
         {
+            services.AddOptions<SoftDeleteCleanupOptions>()
+                .Bind(configuration.GetSection(SoftDeleteCleanupOptions.SECTION))
+                .Validate(p => p.Interval > TimeSpan.Zero, $"{SoftDeleteCleanupOptions.SECTION}: Interval must be greater than zero.")
+                .Validate(p => p.BatchSize > 0, $"{SoftDeleteCleanupOptions.SECTION}: BatchSize must be greater than zero.")
+                .ValidateOnStart();
+
+            services.AddScoped<SoftDeleteCleaner>();
+            services.AddHostedService<SoftDeleteCleanupService>();
+
             services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
             SqlMapper.AddTypeHandler(new JsonTypeHandler<AddressDto>());
             services.AddSingleton<DapperContextFactory>((options) => new DapperContextFactory(connectionString, options.GetRequiredService<ILoggerFactory>()));

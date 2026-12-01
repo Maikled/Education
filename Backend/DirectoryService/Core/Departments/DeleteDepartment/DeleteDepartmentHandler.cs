@@ -39,9 +39,25 @@ namespace Core.Departments.DeleteDepartment
             if (hasChildren)
                 return AppError.Conflict("department", "Department has child departments.");
 
-            await _departmentLocationsRepository.RemoveByDepartmentIdAsync(command.DepartmentId, cancellationToken);
-            await _departmentPositionsRepository.RemoveByDepartmentIdAsync(command.DepartmentId, cancellationToken);
-            await _departmentsRepository.RemoveAsync(existDepartment, cancellationToken);
+            var departmentDeleteResult = existDepartment.Delete();
+            if (departmentDeleteResult.IsFailure)
+                return departmentDeleteResult.Error;
+
+            var existDepartmentLocations = await _departmentLocationsRepository.GetByAsync(p => p.DepartmentId == command.DepartmentId, cancellationToken);
+            foreach (var departmentLocation in existDepartmentLocations)
+            {
+                var departmentLocationDeleteResult = departmentLocation.Delete();
+                if (departmentLocationDeleteResult.IsFailure)
+                    return departmentLocationDeleteResult.Error;
+            }
+
+            var existDepartmentPositions = await _departmentPositionsRepository.GetByAsync(p => p.DepartmentId == command.DepartmentId, cancellationToken);
+            foreach (var departmentPosition in existDepartmentPositions)
+            {
+                var departmentPositionDeleteResult = departmentPosition.Delete();
+                if (departmentPositionDeleteResult.IsFailure)
+                    return departmentPositionDeleteResult.Error;
+            }
 
             var saveChangesResult = await _transactionManager.SaveChangesAsync(cancellationToken);
             if (saveChangesResult.IsFailure)

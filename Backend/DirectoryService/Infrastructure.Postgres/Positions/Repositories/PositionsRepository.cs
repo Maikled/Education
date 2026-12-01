@@ -30,10 +30,5 @@ namespace Infrastructure.Postgres.Positions.Repositories
         {
             return await _dbContext.Positions.Where(p => p.Id == positionId).FirstOrDefaultAsync(cancellationToken);
         }
-
-        public async Task RemoveAsync(Position position, CancellationToken cancellationToken)
-        {
-            _dbContext.Positions.Remove(position);
-        }
     }
 }

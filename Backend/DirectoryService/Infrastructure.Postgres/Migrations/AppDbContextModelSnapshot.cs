@@ -28,9 +28,19 @@ namespace Infrastructure.Postgres.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<Guid>("DepartmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("department_id");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
 
                     b.Property<bool>("IsPrimary")
                         .HasColumnType("boolean")
@@ -46,13 +56,14 @@ namespace Infrastructure.Postgres.Migrations
                     b.HasIndex("DepartmentId")
                         .IsUnique()
                         .HasDatabaseName("ux_department_location_primary")
-                        .HasFilter("is_primary = true");
+                        .HasFilter("is_primary = true AND is_deleted = false");
 
                     b.HasIndex("LocationId");
 
                     b.HasIndex("DepartmentId", "LocationId")
                         .IsUnique()
-                        .HasDatabaseName("ux_department_location_department_location");
+                        .HasDatabaseName("ux_department_location_department_location")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("department_locations", (string)null);
                 });
@@ -63,9 +74,19 @@ namespace Infrastructure.Postgres.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<Guid>("DepartmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("department_id");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
 
                     b.Property<Guid>("PositionId")
                         .HasColumnType("uuid")
@@ -78,7 +99,8 @@ namespace Infrastructure.Postgres.Migrations
 
                     b.HasIndex("DepartmentId", "PositionId")
                         .IsUnique()
-                        .HasDatabaseName("ux_department_position_department_position");
+                        .HasDatabaseName("ux_department_position_department_position")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("department_positions", (string)null);
                 });
@@ -92,6 +114,16 @@ namespace Infrastructure.Postgres.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -121,6 +153,10 @@ namespace Infrastructure.Postgres.Migrations
                     b.HasKey("Id")
                         .HasName("pk_department");
 
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("is_deleted = false");
+
                     b.HasIndex("ParentId");
 
                     b.ToTable("departments", (string)null);
@@ -136,6 +172,16 @@ namespace Infrastructure.Postgres.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -148,6 +194,10 @@ namespace Infrastructure.Postgres.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_location");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("locations", (string)null);
                 });
@@ -162,6 +212,16 @@ namespace Infrastructure.Postgres.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -174,6 +234,10 @@ namespace Infrastructure.Postgres.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_position");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("positions", (string)null);
                 });

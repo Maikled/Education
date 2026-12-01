@@ -1,13 +1,16 @@
 ﻿using Contracts.Errors;
 using CSharpFunctionalExtensions;
+using Domain.Interfaces;
 
 namespace Domain.Entities.AssociativeEntities
 {
-    public class DepartmentPosition
+    public class DepartmentPosition : ISoftDeletable
     {
         public Guid Id { get; private set; }
         public Guid DepartmentId { get; private set; }
         public Guid PositionId { get; private set; }
+        public bool IsDeleted { get; private set; }
+        public DateTime? DeletedAt { get; private set; }
 
         private DepartmentPosition(Guid departmentId, Guid positionId)
         {
@@ -38,6 +41,17 @@ namespace Domain.Entities.AssociativeEntities
         private static UnitResult<AppError> ValidatePositionId(Guid positionId)
         {
             return UnitResult.FailureIf(positionId == Guid.Empty, AppError.Validation("position.id", "PositionId cannot be an empty GUID."));
+        }
+
+        public UnitResult<AppError> Delete()
+        {
+            if (IsDeleted)
+                return UnitResult.Failure(AppError.Validation("department_position", "Department position relation is already deleted."));
+
+            IsDeleted = true;
+            DeletedAt = DateTime.UtcNow;
+
+            return UnitResult.Success<AppError>();
         }
     }
 }

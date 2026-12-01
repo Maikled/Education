@@ -42,10 +42,5 @@ namespace Infrastructure.Postgres.Departments.Repositories
         {
             return await _dbContext.Departments.Where(p => p.ParentId == departmentId).AnyAsync(cancellationToken);
         }
-
-        public async Task RemoveAsync(Department department, CancellationToken cancellationToken)
-        {
-            _dbContext.Departments.Remove(department);
-        }
     }
 }
