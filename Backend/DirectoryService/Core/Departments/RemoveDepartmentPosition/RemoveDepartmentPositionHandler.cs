@@ -31,7 +31,9 @@ namespace Core.Departments.RemoveDepartmentPosition
             if (departmentPosition == null)
                 return AppError.NotFound("department_position", "Department-position relationship not found.");
 
-            await _departmentPositionsRepository.RemoveAsync(departmentPosition, cancellationToken);
+            var deleteResult = departmentPosition.Delete();
+            if (deleteResult.IsFailure)
+                return deleteResult.Error;
 
             var saveChangesResult = await _transactionManager.SaveChangesAsync(cancellationToken);
             if (saveChangesResult.IsFailure)

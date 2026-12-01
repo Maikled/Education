@@ -38,7 +38,9 @@ namespace Core.Locations.DeleteLocation
             if (isAttachedToDepartment)
                 return AppError.Conflict("location", "Location is attached to one or more departments.");
 
-            await _locationsRepository.RemoveAsync(existLocation, cancellationToken);
+            var deleteResult = existLocation.Delete();
+            if (deleteResult.IsFailure)
+                return deleteResult.Error;
 
             var saveChangesResult = await _transactionManager.SaveChangesAsync(cancellationToken);
             if (saveChangesResult.IsFailure)

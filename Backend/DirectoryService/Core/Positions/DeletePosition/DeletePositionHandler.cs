@@ -38,7 +38,9 @@ namespace Core.Positions.DeletePosition
             if (isAttachedToDepartment)
                 return AppError.Conflict("position", "Position is attached to one or more departments.");
 
-            await _positionsRepository.RemoveAsync(existPosition, cancellationToken);
+            var deleteResult = existPosition.Delete();
+            if (deleteResult.IsFailure)
+                return deleteResult.Error;
 
             var saveChangesResult = await _transactionManager.SaveChangesAsync(cancellationToken);
             if (saveChangesResult.IsFailure)

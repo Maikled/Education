@@ -17,9 +17,7 @@ namespace Web
                 throw new InvalidOperationException("Connection string 'PostgresConnection' is not set. ");
             }
 
-            services.AddInfrastructurePostgresServices(connectionString);
-
-
+            services.AddInfrastructurePostgresServices(builder.Configuration, connectionString);
             services.AddTransient<ExceptionHandlerMiddleware>();
 
             return services;

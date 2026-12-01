@@ -31,7 +31,9 @@ namespace Core.Departments.RemoveDepartmentLocation
             if (departmentLocations == null)
                 return AppError.NotFound("department_location", "Department-location relationship not found.");
 
-            await _departmentLocationsRepository.RemoveAsync(departmentLocations, cancellationToken);
+            var deleteResult = departmentLocations.Delete();
+            if (deleteResult.IsFailure)
+                return deleteResult.Error;
 
             var saveChangesResult = await _transactionManager.SaveChangesAsync(cancellationToken);
             if (saveChangesResult.IsFailure)
