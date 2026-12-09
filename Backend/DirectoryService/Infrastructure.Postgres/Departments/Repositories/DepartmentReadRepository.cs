@@ -46,7 +46,7 @@ namespace Infrastructure.Postgres.Departments.Repositories
                     d."Id"       AS Id,
                     d.name       AS Name,
                     d.slug       AS Slug,
-                    d.path       AS Path,
+                    d.path::text AS Path,
                     d.parent_id  AS ParentId,
                     d.created_at AS CreatedAt,
                     d.updated_at AS UpdatedAt
@@ -100,7 +100,7 @@ namespace Infrastructure.Postgres.Departments.Repositories
                     d."Id"               AS Id,
                     d.name               AS Name,
                     d.slug               AS Slug,
-                    d.path               AS Path,
+                    d.path::text         AS Path,
                     d.created_at         AS CreatedAt,
                     COUNT(*) OVER()::int AS TotalCount
                 FROM departments d

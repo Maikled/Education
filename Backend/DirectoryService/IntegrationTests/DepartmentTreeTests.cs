@@ -285,6 +285,61 @@ namespace IntegrationTests
             Assert.Equal(2, retail.Depth);
         }
 
+        [Fact]
+        public async Task UpdateDepartment_with_new_parent_should_move_whole_subtree()
+        {
+            var headId = await CreateDepartmentAsync("Head Office", "head");
+            var salesId = await CreateDepartmentAsync("Sales", "sales");
+            var retailId = await CreateDepartmentAsync("Retail", "retail", salesId);
+            var storesId = await CreateDepartmentAsync("Stores", "stores", retailId);
+
+            AssertSuccess(await PatchAsync<object>($"/departments/{salesId}", new UpdateDepartmentDto("Sales", "sales", headId)));
+
+            var retail = Assert.Single(AssertSuccess(await GetAsync<List<DepartmentTreeItemDto>>($"/departments/{salesId}/children")));
+            Assert.Equal(retailId, retail.Id);
+            Assert.Equal("head.sales.retail", retail.Path);
+            Assert.Equal(2, retail.Depth);
+
+            var stores = Assert.Single(AssertSuccess(await GetAsync<List<DepartmentTreeItemDto>>($"/departments/{retailId}/children")));
+            Assert.Equal(storesId, stores.Id);
+            Assert.Equal("head.sales.retail.stores", stores.Path);
+            Assert.Equal(3, stores.Depth);
+
+            var ancestors = AssertSuccess(await GetAsync<List<DepartmentTreeItemDto>>($"/departments/{storesId}/ancestors"));
+            Assert.Equal([headId, salesId, retailId], ancestors.Select(a => a.Id));
+        }
+
+        [Fact]
+        public async Task UpdateDepartment_to_root_should_move_whole_subtree_up()
+        {
+            var headId = await CreateDepartmentAsync("Head Office", "head");
+            var salesId = await CreateDepartmentAsync("Sales", "sales", headId);
+            var retailId = await CreateDepartmentAsync("Retail", "retail", salesId);
+
+            AssertSuccess(await PatchAsync<object>($"/departments/{salesId}", new UpdateDepartmentDto("Sales", "sales", null)));
+
+            var retail = Assert.Single(AssertSuccess(await GetAsync<List<DepartmentTreeItemDto>>($"/departments/{salesId}/children")));
+            Assert.Equal(retailId, retail.Id);
+            Assert.Equal("sales.retail", retail.Path);
+            Assert.Equal(1, retail.Depth);
+
+            Assert.Empty(AssertSuccess(await GetAsync<List<DepartmentTreeItemDto>>($"/departments/{headId}/children")));
+        }
+
+        [Fact]
+        public async Task UpdateDepartment_slug_should_update_descendant_paths()
+        {
+            var headId = await CreateDepartmentAsync("Head Office", "head");
+            var retailId = await CreateDepartmentAsync("Retail", "retail", headId);
+
+            AssertSuccess(await PatchAsync<object>($"/departments/{headId}", new UpdateDepartmentDto("Head Office", "main", null)));
+
+            var retail = Assert.Single(AssertSuccess(await GetAsync<List<DepartmentTreeItemDto>>($"/departments/{headId}/children")));
+            Assert.Equal(retailId, retail.Id);
+            Assert.Equal("main.retail", retail.Path);
+            Assert.Equal(1, retail.Depth);
+        }
+
         #endregion
 
         private async Task<Guid> CreateDepartmentAsync(string name, string slug, Guid? parentId = null)
