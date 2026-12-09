@@ -35,6 +35,7 @@ namespace Core.Departments.UpdateDepartment
                 return departmentNameResult.Error;
 
             Result<DepartmentPath, AppError> departmentPathResult;
+            int depth;
             if (command.UpdateDepartmentDto.ParentId.HasValue)
             {
                 if (command.UpdateDepartmentDto.ParentId.Value == command.DepartmentId)
@@ -52,10 +53,12 @@ namespace Core.Departments.UpdateDepartment
                     return AppError.Conflict("department", "Parent department cannot be a descendant of the current department.");
 
                 departmentPathResult = parentDepartment.Path.AppendPath(departmentSlugResult.Value);
+                depth = parentDepartment.Depth + 1;
             }
             else
             {
                 departmentPathResult = DepartmentPath.Create(departmentSlugResult.Value);
+                depth = 0;
             }
 
             if (departmentPathResult.IsFailure)
@@ -67,7 +70,7 @@ namespace Core.Departments.UpdateDepartment
 
             await using var transaction = beginTransactionResult.Value;
 
-            existDepartment.Update(departmentNameResult.Value, departmentSlugResult.Value, departmentPathResult.Value, command.UpdateDepartmentDto.ParentId);
+            existDepartment.Update(departmentNameResult.Value, departmentSlugResult.Value, departmentPathResult.Value, command.UpdateDepartmentDto.ParentId, depth);
 
             var saveChangesResult = await _transactionManager.SaveChangesAsync(cancellationToken);
             if (saveChangesResult.IsFailure)

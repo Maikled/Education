@@ -38,9 +38,14 @@ namespace Infrastructure.Postgres.Configurations
                 .HasColumnName("slug");
 
             builder.Property(p => p.Path)
+                .HasColumnType("ltree")
                 .HasConversion(p => p.Value, value => DepartmentPath.FromValue(value).Value)
                 .IsRequired()
                 .HasColumnName("path");
+
+            builder.Property(p => p.Depth)
+                .IsRequired()
+                .HasColumnName("depth");
 
             builder.Property(p => p.CreatedAt)
                 .IsRequired()
@@ -63,6 +68,11 @@ namespace Infrastructure.Postgres.Configurations
 
             builder.HasIndex(p => p.Name)
                 .IsUnique()
+                .HasFilter("is_deleted = false");
+
+            builder.HasIndex(p => p.Path)
+                .HasMethod("gist")
+                .HasDatabaseName("ix_departments_path")
                 .HasFilter("is_deleted = false");
         }
     }

@@ -132,7 +132,7 @@ namespace IntegrationTests
 
             var child = AssertSuccess(await GetAsync<DepartmentDto>($"/departments/{childId}"));
             Assert.Equal(parentId, child.ParentId);
-            Assert.Equal("head/accounting", child.Path);
+            Assert.Equal("head.accounting", child.Path);
         }
 
         [Theory]
@@ -229,7 +229,7 @@ namespace IntegrationTests
             var department = AssertSuccess(await GetAsync<DepartmentDto>($"/departments/{departmentId}"));
             Assert.Equal("Retail sales", department.Name);
             Assert.Equal("retail", department.Slug);
-            Assert.Equal("head/retail", department.Path);
+            Assert.Equal("head.retail", department.Path);
             Assert.Equal(parentId, department.ParentId);
             Assert.NotNull(department.UpdatedAt);
         }

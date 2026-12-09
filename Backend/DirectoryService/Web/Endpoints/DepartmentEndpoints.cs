@@ -5,7 +5,11 @@ using Core.Departments.AddDepartmentPosition;
 using Core.Departments.CreateDepartment;
 using Core.Departments.DeleteDepartment;
 using Core.Departments.GetDepartment;
+using Core.Departments.GetDepartmentAncestors;
+using Core.Departments.GetDepartmentChildren;
+using Core.Departments.GetDepartmentRootTree;
 using Core.Departments.GetDepartments;
+using Core.Departments.GetSearchDepartmentsTree;
 using Core.Departments.RemoveDepartmentLocation;
 using Core.Departments.RemoveDepartmentPosition;
 using Core.Departments.UpdateDepartment;
@@ -27,10 +31,14 @@ namespace Web.Endpoints
             group.MapGet("/{id:guid}", GetByIdAsync);
             group.MapPatch("/{id:guid}", UpdateAsync);
             group.MapDelete("/{id:guid}", DeleteAsync);
+            group.MapGet("/{id:guid}/children", GetDepartmentChildrenAsync);
+            group.MapGet("/{id:guid}/ancestors", GetDepartmentAncestorsAsync);
             group.MapPost("/{departmentId:guid}/locations/{locationId:guid}", AddLocationToDepartmentAsync);
             group.MapDelete("/{departmentId:guid}/locations/{locationId:guid}", RemoveLocationFromDepartmentAsync);
             group.MapPost("/{departmentId:guid}/positions/{positionId:guid}", AddPositionToDepartmentAsync);
             group.MapDelete("/{departmentId:guid}/positions/{positionId:guid}", RemovePositionFromDepartmentAsync);
+            group.MapGet("/tree", GetDepartmentsTreeAsync);
+            group.MapGet("/tree/search", GetSearchDepartmentsTreeAsync);
         }
 
         private static async Task<EndpointResult<PagedResult<DepartmentListItemDto>>> GetAllAsync([AsParameters] GetDepartmentsDto getDepartmentsDto, [FromServices] ICommandHandler<PagedResult<DepartmentListItemDto>, GetDepartmentsCommand> handler, CancellationToken cancellationToken)
@@ -76,6 +84,26 @@ namespace Web.Endpoints
         private static async Task<EndpointResult> RemovePositionFromDepartmentAsync([FromRoute] Guid departmentId, [FromRoute] Guid positionId, [FromServices] ICommandHandler<RemoveDepartmentPositionCommand> handler, CancellationToken cancellationToken)
         {
             return await handler.HandlerAsync(new RemoveDepartmentPositionCommand(departmentId, positionId), cancellationToken);
+        }
+
+        private static async Task<EndpointResult<IEnumerable<DepartmentTreeItemDto>>> GetDepartmentsTreeAsync([FromServices] ICommandHandler<IEnumerable<DepartmentTreeItemDto>, GetDepartmentsRootTreeCommand> handler, CancellationToken cancellationToken)
+        {
+            return await handler.HandlerAsync(new GetDepartmentsRootTreeCommand(), cancellationToken);
+        }
+
+        private static async Task<EndpointResult<IEnumerable<DepartmentTreeItemDto>>> GetDepartmentChildrenAsync([FromRoute] Guid id, [FromServices] ICommandHandler<IEnumerable<DepartmentTreeItemDto>, GetDepartmentChildrenCommand> handler, CancellationToken cancellationToken)
+        {
+            return await handler.HandlerAsync(new GetDepartmentChildrenCommand(id), cancellationToken);
+        }
+
+        private static async Task<EndpointResult<IEnumerable<DepartmentTreeItemDto>>> GetDepartmentAncestorsAsync([FromRoute] Guid id, [FromServices] ICommandHandler<IEnumerable<DepartmentTreeItemDto>, GetDepartmentAncestorsCommand> handler, CancellationToken cancellationToken)
+        {
+            return await handler.HandlerAsync(new GetDepartmentAncestorsCommand(id), cancellationToken);
+        }
+
+        private static async Task<EndpointResult<IReadOnlyList<DepartmentSearchItemDto>>> GetSearchDepartmentsTreeAsync([FromQuery(Name = "q")] string? search, [FromServices] ICommandHandler<IReadOnlyList<DepartmentSearchItemDto>, GetSearchDepartmentsTreeCommand> handler, CancellationToken cancellationToken)
+        {
+            return await handler.HandlerAsync(new GetSearchDepartmentsTreeCommand(search ?? string.Empty), cancellationToken);
         }
     }
 }
