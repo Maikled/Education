@@ -20,6 +20,8 @@ namespace Infrastructure.Postgres
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.HasPostgresExtension("ltree");
+
             modelBuilder.ApplyConfiguration<Department>(new DepartmentConfiguration());
             modelBuilder.ApplyConfiguration<Location>(new LocationConfiguration());
             modelBuilder.ApplyConfiguration<Position>(new PositionConfiguration());

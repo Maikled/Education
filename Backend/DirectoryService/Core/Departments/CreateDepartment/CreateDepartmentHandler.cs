@@ -61,7 +61,7 @@ namespace Core.Departments.CreateDepartment
                 if (departmentsPathResult.IsFailure)
                     return departmentsPathResult.Error;
 
-                departmentResult = Department.Create(departmentNameResult.Value, departmentsSlugResult.Value, departmentsPathResult.Value, null);
+                departmentResult = Department.Create(departmentNameResult.Value, departmentsSlugResult.Value, departmentsPathResult.Value, null, 0);
             }
 
             if (departmentResult.IsFailure)

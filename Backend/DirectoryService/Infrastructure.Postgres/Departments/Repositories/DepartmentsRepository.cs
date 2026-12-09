@@ -42,5 +42,19 @@ namespace Infrastructure.Postgres.Departments.Repositories
         {
             return await _dbContext.Departments.Where(p => p.ParentId == departmentId).AnyAsync(cancellationToken);
         }
+
+        public async Task<int> MoveDescendantsAsync(Guid departmentId, string oldPath, string newPath, int depthDelta, CancellationToken cancellationToken)
+        {
+            // Обновляются все потомки, включая soft-deleted, чтобы дерево оставалось согласованным.
+            // subpath(path, nlevel(old)) — хвост пути потомка после префикса переносимого узла.
+            return await _dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE departments
+                SET path       = {newPath}::ltree || subpath(path, nlevel({oldPath}::ltree)),
+                    depth      = depth + {depthDelta},
+                    updated_at = now()
+                WHERE path <@ {oldPath}::ltree
+                  AND "Id" <> {departmentId}
+                """, cancellationToken);
+        }
     }
 }
