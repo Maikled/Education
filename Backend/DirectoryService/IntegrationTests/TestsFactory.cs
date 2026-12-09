@@ -36,6 +36,9 @@ namespace IntegrationTests
 
             // Убираем Seq из логов в тестах (индекс 1 = Seq в WriteTo)
             builder.UseSetting("Serilog:WriteTo:1:Name", "Console");
+
+            // Фоновая очистка не должна удалять данные посреди теста: SoftDeleteCleaner вызывается из тестов напрямую
+            builder.UseSetting("SoftDeleteCleanup:Enabled", "false");
         }
 
         public async ValueTask InitializeAsync()

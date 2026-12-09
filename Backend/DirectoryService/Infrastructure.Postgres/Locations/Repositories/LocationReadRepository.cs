@@ -28,7 +28,7 @@ namespace Infrastructure.Postgres.Locations.Repositories
                     l.created_at AS CreatedAt,
                     l.updated_at AS UpdatedAt
                 FROM locations l
-                WHERE l."Id" = @LocationId
+                WHERE l."Id" = @LocationId AND l.is_deleted = false
                 """;
 
             using var connection = await _contextFactory.GetConnection(cancellationToken);
@@ -46,7 +46,8 @@ namespace Infrastructure.Postgres.Locations.Repositories
                     l."Address"  AS Address,
                     COUNT(dl."Id")::int AS DepartmentCount
                 FROM locations l
-                LEFT JOIN department_locations dl ON l."Id" = dl.location_id
+                LEFT JOIN department_locations dl ON l."Id" = dl.location_id AND dl.is_deleted = false
+                WHERE l.is_deleted = false
                 GROUP BY l."Id", l.name, l."Address"
                 ORDER BY COUNT(dl."Id") DESC, l."Id"
                 LIMIT @Limit
@@ -65,7 +66,10 @@ namespace Infrastructure.Postgres.Locations.Repositories
         public async Task<PagedResult<LocationListItemDto>> GetLocationsAsync(string? search, int? minDepartments, LocationSortFields? sortField, SortDirection sortDirection, int page, int pageSize, CancellationToken cancellationToken)
         {
             var parameters = new DynamicParameters();
-            var conditions = new List<string>();
+            var conditions = new List<string>()
+            {
+                "l.is_deleted = false",
+            };
 
             if (!string.IsNullOrWhiteSpace(search))
             {
@@ -101,6 +105,7 @@ namespace Infrastructure.Postgres.Locations.Repositories
                 WITH department_counts AS (
                     SELECT location_id, COUNT(*)::int AS cnt
                     FROM department_locations
+                    WHERE is_deleted = false
                     GROUP BY location_id
                 )
                 SELECT

@@ -49,6 +49,21 @@ namespace Infrastructure.Postgres.Configurations
             builder.Property(p => p.UpdatedAt)
                 .IsRequired(false)
                 .HasColumnName("updated_at");
+
+            builder.Property(p => p.IsDeleted)
+                .IsRequired()
+                .HasDefaultValue(false)
+                .HasColumnName("is_deleted");
+
+            builder.Property(p => p.DeletedAt)
+                .IsRequired(false)
+                .HasColumnName("deleted_at");
+
+            builder.HasQueryFilter(p => !p.IsDeleted);
+
+            builder.HasIndex(p => p.Name)
+                .IsUnique()
+                .HasFilter("is_deleted = false");
         }
     }
 }

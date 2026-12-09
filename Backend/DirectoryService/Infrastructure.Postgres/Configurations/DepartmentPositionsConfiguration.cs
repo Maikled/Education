@@ -33,8 +33,20 @@ namespace Infrastructure.Postgres.Configurations
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("fk_department_position_position");
 
+            builder.Property(p => p.IsDeleted)
+                .IsRequired()
+                .HasDefaultValue(false)
+                .HasColumnName("is_deleted");
+
+            builder.Property(p => p.DeletedAt)
+                .IsRequired(false)
+                .HasColumnName("deleted_at");
+
+            builder.HasQueryFilter(p => !p.IsDeleted);
+
             builder.HasIndex(p => new { p.DepartmentId, p.PositionId })
                 .IsUnique()
+                .HasFilter("is_deleted = false")
                 .HasDatabaseName("ux_department_position_department_position");
         }
     }
