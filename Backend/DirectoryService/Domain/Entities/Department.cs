@@ -16,27 +16,32 @@ namespace Domain.Entities
         public DateTime? UpdatedAt { get; private set; }
         public bool IsDeleted { get; private set; }
         public DateTime? DeletedAt { get; private set; }
+        /// <summary>
+        /// Глубина узла в дереве: корень — 0, дочерний узел — parent.Depth + 1.
+        /// </summary>
+        public int Depth { get; private set; }
 
-        private Department(Name name, Slug slug, DepartmentPath path, Guid? parentId)
+        private Department(Name name, Slug slug, DepartmentPath path, Guid? parentId, int depth)
         {
             Id = Guid.CreateVersion7();
             Name = name;
             Slug = slug;
             Path = path;
+            Depth = depth;
             ParentId = parentId;
             CreatedAt = DateTime.UtcNow;
         }
 
-        public static Result<Department, AppError> Create(Name name, Slug slug, DepartmentPath path, Guid? parentId)
+        public static Result<Department, AppError> Create(Name name, Slug slug, DepartmentPath path, Guid? parentId, int depth)
         {
             var validationResult = Validate(name, slug, path, parentId);
             if (validationResult.IsFailure)
                 return validationResult.ConvertFailure<Department>();
 
-            return new Department(name, slug, path, parentId);
+            return new Department(name, slug, path, parentId, depth);
         }
 
-        public UnitResult<AppError> Update(Name name, Slug slug, DepartmentPath path, Guid? parentId)
+        public UnitResult<AppError> Update(Name name, Slug slug, DepartmentPath path, Guid? parentId, int depth)
         {
             var validationResult = Validate(name, slug, path, parentId);
             if (validationResult.IsFailure)
@@ -45,6 +50,7 @@ namespace Domain.Entities
             Name = name;
             Slug = slug;
             Path = path;
+            Depth = depth;
             ParentId = parentId;
             UpdatedAt = DateTime.UtcNow;
 
@@ -61,7 +67,7 @@ namespace Domain.Entities
             if (appendPathResult.IsFailure)
                 return appendPathResult.Error;
 
-            return Create(name, slug, appendPathResult.Value, parent.Id);
+            return Create(name, slug, appendPathResult.Value, parent.Id, parent.Depth + 1);
         }
 
         public static UnitResult<AppError> Validate(Name name, Slug slug, DepartmentPath path, Guid? parentId)

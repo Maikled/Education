@@ -5,7 +5,7 @@ namespace Domain.Entities.ValueObjects
 {
     public record DepartmentPath
     {
-        private const char SEPARATOR = '/';
+        private const char SEPARATOR = '.';
 
         public string Value { get; }
 
@@ -24,7 +24,7 @@ namespace Domain.Entities.ValueObjects
         }
 
         /// <summary>
-        /// Восстанавливает путь из строки вида "root/child/grandchild" (например, при чтении из БД).
+        /// Восстанавливает путь из строки вида "root.child.grandchild" (например, при чтении из БД).
         /// Каждый сегмент должен быть корректным slug.
         /// </summary>
         public static Result<DepartmentPath, AppError> FromValue(string value)
@@ -48,7 +48,7 @@ namespace Domain.Entities.ValueObjects
             if (validationResult.IsFailure)
                 return validationResult.ConvertFailure<DepartmentPath>();
 
-            return new DepartmentPath($"{Value}/{slug.Value}");
+            return new DepartmentPath($"{Value}{SEPARATOR}{slug.Value}");
         }
 
         public Result<bool, AppError> IsDescendantOf(DepartmentPath ancestor)
@@ -57,7 +57,7 @@ namespace Domain.Entities.ValueObjects
             if (validationResult.IsFailure)
                 return validationResult.ConvertFailure<bool>();
 
-            return Value.StartsWith($"{ancestor.Value}/", StringComparison.Ordinal);
+            return Value.StartsWith($"{ancestor.Value}{SEPARATOR}", StringComparison.Ordinal);
         }
 
         public static UnitResult<AppError> Validate(Slug slug)

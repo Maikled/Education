@@ -35,6 +35,7 @@ namespace Core.Departments.UpdateDepartment
                 return departmentNameResult.Error;
 
             Result<DepartmentPath, AppError> departmentPathResult;
+            int depth;
             if (command.UpdateDepartmentDto.ParentId.HasValue)
             {
                 if (command.UpdateDepartmentDto.ParentId.Value == command.DepartmentId)
@@ -52,10 +53,12 @@ namespace Core.Departments.UpdateDepartment
                     return AppError.Conflict("department", "Parent department cannot be a descendant of the current department.");
 
                 departmentPathResult = parentDepartment.Path.AppendPath(departmentSlugResult.Value);
+                depth = parentDepartment.Depth + 1;
             }
             else
             {
                 departmentPathResult = DepartmentPath.Create(departmentSlugResult.Value);
+                depth = 0;
             }
 
             if (departmentPathResult.IsFailure)
@@ -67,11 +70,22 @@ namespace Core.Departments.UpdateDepartment
 
             await using var transaction = beginTransactionResult.Value;
 
-            existDepartment.Update(departmentNameResult.Value, departmentSlugResult.Value, departmentPathResult.Value, command.UpdateDepartmentDto.ParentId);
+            // Запоминаем положение узла до изменения: по старому пути ищутся его потомки
+            var oldPath = existDepartment.Path.Value;
+            var oldDepth = existDepartment.Depth;
+
+            var updateResult = existDepartment.Update(departmentNameResult.Value, departmentSlugResult.Value, departmentPathResult.Value, command.UpdateDepartmentDto.ParentId, depth);
+            if (updateResult.IsFailure)
+                return updateResult.Error;
 
             var saveChangesResult = await _transactionManager.SaveChangesAsync(cancellationToken);
             if (saveChangesResult.IsFailure)
                 return saveChangesResult.Error;
+
+            // Путь узла меняется и при переносе, и при смене slug — тогда переносим всё поддерево в той же транзакции
+            var newPath = existDepartment.Path.Value;
+            if (!string.Equals(oldPath, newPath, StringComparison.Ordinal))
+                await _departmentsRepository.MoveDescendantsAsync(existDepartment.Id, oldPath, newPath, depth - oldDepth, cancellationToken);
 
             var commitResult = await transaction.CommitAsync(cancellationToken);
             if (commitResult.IsFailure)

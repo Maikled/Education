@@ -6,7 +6,11 @@ using Core.Departments.AddDepartmentPosition;
 using Core.Departments.CreateDepartment;
 using Core.Departments.DeleteDepartment;
 using Core.Departments.GetDepartment;
+using Core.Departments.GetDepartmentAncestors;
+using Core.Departments.GetDepartmentChildren;
+using Core.Departments.GetDepartmentRootTree;
 using Core.Departments.GetDepartments;
+using Core.Departments.GetSearchDepartmentsTree;
 using Core.Departments.RemoveDepartmentLocation;
 using Core.Departments.RemoveDepartmentPosition;
 using Core.Departments.UpdateDepartment;
@@ -45,6 +49,10 @@ namespace Core
             services.AddScoped<ICommandHandler<RemoveDepartmentPositionCommand>, RemoveDepartmentPositionHandler>();
             services.AddScoped<ICommandHandler<DepartmentDto, GetDepartmentCommand>, GetDepartmentHandler>();
             services.AddScoped<ICommandHandler<PagedResult<DepartmentListItemDto>, GetDepartmentsCommand>, GetDepartmentsHandler>();
+            services.AddScoped<ICommandHandler<IEnumerable<DepartmentTreeItemDto>, GetDepartmentsRootTreeCommand>, GetDepartmentsRootTreeHandler>();
+            services.AddScoped<ICommandHandler<IEnumerable<DepartmentTreeItemDto>, GetDepartmentChildrenCommand>, GetDepartmentChildrenHandler>();
+            services.AddScoped<ICommandHandler<IEnumerable<DepartmentTreeItemDto>, GetDepartmentAncestorsCommand>, GetDepartmentAncestorsHandler>();
+            services.AddScoped<ICommandHandler<IReadOnlyList<DepartmentSearchItemDto>, GetSearchDepartmentsTreeCommand>, GetSearchDepartmentsTreeHandler>();
 
             services.AddScoped<ICommandHandler<Guid, CreateLocationCommand>, CreateLocationHandler>();
             services.AddScoped<ICommandHandler<UpdateLocationCommand>, UpdateLocationHandler>();
