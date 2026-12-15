@@ -21,6 +21,7 @@ namespace Infrastructure.Postgres.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "ltree");
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Domain.Entities.AssociativeEntities.DepartmentLocation", b =>
@@ -64,6 +65,9 @@ namespace Infrastructure.Postgres.Migrations
                     b.HasIndex("DepartmentId", "LocationId")
                         .IsUnique()
                         .HasDatabaseName("ux_department_location_department_location")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex(new[] { "LocationId" }, "ix_department_locations_location_active")
                         .HasFilter("is_deleted = false");
 
                     b.ToTable("department_locations", (string)null);
@@ -162,13 +166,23 @@ namespace Infrastructure.Postgres.Migrations
                         .IsUnique()
                         .HasFilter("is_deleted = false");
 
-                    b.HasIndex("ParentId");
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_departments_parent_id");
 
                     b.HasIndex("Path")
-                        .HasDatabaseName("ix_departments_path")
-                        .HasFilter("is_deleted = false");
+                        .HasDatabaseName("ix_departments_path");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Path"), "gist");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_departments_slug")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex(new[] { "Name" }, "ix_departments_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Name" }, "ix_departments_name_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Name" }, "ix_departments_name_trgm"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("departments", (string)null);
                 });

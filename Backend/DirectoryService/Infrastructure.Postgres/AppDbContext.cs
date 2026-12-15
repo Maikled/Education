@@ -21,6 +21,7 @@ namespace Infrastructure.Postgres
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasPostgresExtension("ltree");
+            modelBuilder.HasPostgresExtension("pg_trgm");
 
             modelBuilder.ApplyConfiguration<Department>(new DepartmentConfiguration());
             modelBuilder.ApplyConfiguration<Location>(new LocationConfiguration());

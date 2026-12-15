@@ -1,0 +1,225 @@
+=== 1a. GET /departments/{id}/children — запрос эндпоинта (path <@ + depth, LATERAL по parent_id)
+                                                                       QUERY PLAN                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=24222.28..24222.29 rows=5 width=113) (actual time=64.162..64.165 rows=10.00 loops=1)
+   Sort Key: d.name
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=29080
+   ->  Nested Loop Left Join  (cost=4040.35..24222.22 rows=5 width=113) (actual time=5.668..64.097 rows=10.00 loops=1)
+         Buffers: shared hit=29077
+         ->  Hash Join  (cost=8.45..4062.57 rows=5 width=137) (actual time=0.204..12.204 rows=10.00 loops=1)
+               Hash Cond: (d.depth = (p.depth + 1))
+               Join Filter: (d.path <@ p.path)
+               Rows Removed by Join Filter: 9990
+               Buffers: shared hit=2647
+               ->  Seq Scan on departments d  (cost=0.00..3754.10 rows=109073 width=137) (actual time=0.005..7.926 rows=109110.00 loops=1)
+                     Filter: (NOT is_deleted)
+                     Rows Removed by Filter: 2000
+                     Buffers: shared hit=2643
+               ->  Hash  (cost=8.44..8.44 rows=1 width=65) (actual time=0.009..0.010 rows=1.00 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                     Buffers: shared hit=4
+                     ->  Index Scan using pk_department on departments p  (cost=0.42..8.44 rows=1 width=65) (actual time=0.006..0.007 rows=1.00 loops=1)
+                           Index Cond: ("Id" = '691de8ea-86e7-4e6d-8395-a572d980cf5e'::uuid)
+                           Filter: (NOT is_deleted)
+                           Index Searches: 1
+                           Buffers: shared hit=4
+         ->  Aggregate  (cost=4031.90..4031.91 rows=1 width=4) (actual time=5.186..5.186 rows=1.00 loops=10)
+               Buffers: shared hit=26430
+               ->  Seq Scan on departments child  (cost=0.00..4031.88 rows=10 width=0) (actual time=0.702..5.180 rows=9.90 loops=10)
+                     Filter: ((NOT is_deleted) AND (parent_id = d."Id"))
+                     Rows Removed by Filter: 111100
+                     Buffers: shared hit=26430
+ Planning:
+   Buffers: shared hit=299
+ Planning Time: 0.342 ms
+ Execution Time: 64.223 ms
+(33 rows)
+
+=== 1b. WHERE parent_id = ... (как в ExistChildrenAsync / прямые дети)
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Seq Scan on departments  (cost=0.00..4031.88 rows=10 width=45) (actual time=0.068..5.364 rows=10.00 loops=1)
+   Filter: ((NOT is_deleted) AND (parent_id = '691de8ea-86e7-4e6d-8395-a572d980cf5e'::uuid))
+   Rows Removed by Filter: 111100
+   Buffers: shared hit=2643
+ Planning Time: 0.048 ms
+ Execution Time: 5.372 ms
+(6 rows)
+
+=== 2. GET /departments/{id}/ancestors (path @>)
+                                                                          QUERY PLAN                                                                           
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join  (cost=9489.69..4404417.76 rows=1091 width=113) (actual time=105.230..114.632 rows=4.00 loops=1)
+   Buffers: shared hit=13231
+   ->  Gather Merge  (cost=5457.79..5582.13 rows=1091 width=137) (actual time=101.930..101.998 rows=4.00 loops=1)
+         Workers Planned: 1
+         Workers Launched: 1
+         Buffers: shared hit=2659
+         ->  Sort  (cost=4457.78..4459.39 rows=642 width=137) (actual time=96.317..96.319 rows=2.00 loops=2)
+               Sort Key: d.depth
+               Sort Method: quicksort  Memory: 25kB
+               Buffers: shared hit=2659
+               Worker 0:  Sort Method: quicksort  Memory: 25kB
+               ->  Nested Loop  (cost=0.42..4427.84 rows=642 width=137) (actual time=82.318..96.306 rows=2.00 loops=2)
+                     Join Filter: ((d.path @> n.path) AND (d.path <> n.path))
+                     Rows Removed by Join Filter: 54553
+                     Buffers: shared hit=2652
+                     ->  Parallel Seq Scan on departments d  (cost=0.00..3296.59 rows=64161 width=137) (actual time=82.251..86.062 rows=54555.00 loops=2)
+                           Filter: (NOT is_deleted)
+                           Rows Removed by Filter: 1000
+                           Buffers: shared hit=2643
+                     ->  Materialize  (cost=0.42..8.44 rows=1 width=61) (actual time=0.000..0.000 rows=1.00 loops=109110)
+                           Storage: Memory  Maximum Storage: 17kB
+                           Buffers: shared hit=9
+                           ->  Index Scan using pk_department on departments n  (cost=0.42..8.44 rows=1 width=61) (actual time=0.027..0.027 rows=1.00 loops=2)
+                                 Index Cond: ("Id" = '079c165f-f3ed-43fe-93f7-e3dd88bc0e58'::uuid)
+                                 Filter: (NOT is_deleted)
+                                 Index Searches: 2
+                                 Buffers: shared hit=9
+   ->  Aggregate  (cost=4031.90..4031.91 rows=1 width=4) (actual time=3.155..3.155 rows=1.00 loops=4)
+         Buffers: shared hit=10572
+         ->  Seq Scan on departments child  (cost=0.00..4031.88 rows=10 width=0) (actual time=0.126..3.148 rows=10.00 loops=4)
+               Filter: ((NOT is_deleted) AND (parent_id = d."Id"))
+               Rows Removed by Filter: 111100
+               Buffers: shared hit=10572
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.116 ms
+ JIT:
+   Functions: 32
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 0.773 ms (Deform 0.361 ms), Inlining 67.068 ms, Optimization 61.551 ms, Emission 35.887 ms, Total 165.280 ms
+ Execution Time: 123.494 ms
+(41 rows)
+
+=== 3a. GET /departments/tree/search — селективный поиск (~10 совпадений)
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Incremental Sort  (cost=4409413.65..48418780.65 rows=11998 width=130) (actual time=386.172..504.985 rows=54.00 loops=1)
+   Sort Key: m.name, m."Id", d.depth
+   Presorted Key: m.name, m."Id"
+   Full-sort Groups: 2  Sort Method: quicksort  Average Memory: 29kB  Peak Memory: 29kB
+   Buffers: shared hit=148056, temp read=16210 written=1621
+   ->  Nested Loop Left Join  (cost=8491.97..48418025.09 rows=11998 width=130) (actual time=139.929..504.883 rows=54.00 loops=1)
+         Buffers: shared hit=148053, temp read=16210 written=1621
+         ->  Nested Loop  (cost=4460.07..42958.95 rows=11998 width=155) (actual time=136.015..328.058 rows=54.00 loops=1)
+               Join Filter: (d.path @> m.path)
+               Rows Removed by Join Filter: 1200156
+               Buffers: shared hit=5331, temp read=16210 written=1621
+               ->  Limit  (cost=4460.07..4461.21 rows=10 width=106) (actual time=135.978..136.064 rows=11.00 loops=1)
+                     Buffers: shared hit=2688
+                     ->  Gather Merge  (cost=4460.07..4461.21 rows=10 width=106) (actual time=59.888..59.965 rows=11.00 loops=1)
+                           Workers Planned: 1
+                           Workers Launched: 1
+                           Buffers: shared hit=2688
+                           ->  Sort  (cost=3460.06..3460.08 rows=6 width=106) (actual time=43.595..43.600 rows=5.50 loops=2)
+                                 Sort Key: m.name, m."Id"
+                                 Sort Method: quicksort  Memory: 26kB
+                                 Buffers: shared hit=2688
+                                 Worker 0:  Sort Method: quicksort  Memory: 25kB
+                                 ->  Parallel Seq Scan on departments m  (cost=0.00..3459.99 rows=6 width=106) (actual time=25.858..43.514 rows=5.50 loops=2)
+                                       Filter: ((NOT is_deleted) AND ((name)::text ~~* '%r3-7-2-5%'::text))
+                                       Rows Removed by Filter: 55550
+                                       Buffers: shared hit=2643
+               ->  Materialize  (cost=0.00..6110.47 rows=109073 width=110) (actual time=0.005..7.478 rows=109110.00 loops=11)
+                     Storage: Disk  Maximum Storage: 12965kB
+                     Buffers: shared hit=2643, temp read=16210 written=1621
+                     ->  Seq Scan on departments d  (cost=0.00..3754.10 rows=109073 width=110) (actual time=0.025..6.930 rows=109110.00 loops=1)
+                           Filter: (NOT is_deleted)
+                           Rows Removed by Filter: 2000
+                           Buffers: shared hit=2643
+         ->  Aggregate  (cost=4031.90..4031.91 rows=1 width=4) (actual time=3.271..3.271 rows=1.00 loops=54)
+               Buffers: shared hit=142722
+               ->  Seq Scan on departments child  (cost=0.00..4031.88 rows=10 width=0) (actual time=0.694..3.267 rows=8.15 loops=54)
+                     Filter: ((NOT is_deleted) AND (parent_id = d."Id"))
+                     Rows Removed by Filter: 111102
+                     Buffers: shared hit=142722
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.210 ms
+ JIT:
+   Functions: 23
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 0.646 ms (Deform 0.296 ms), Inlining 43.496 ms, Optimization 49.662 ms, Emission 32.867 ms, Total 126.671 ms
+ Execution Time: 506.237 ms
+(47 rows)
+
+=== 3b. GET /departments/tree/search — широкий поиск (~10% строк совпадает)
+                                                                                   QUERY PLAN                                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Incremental Sort  (cost=4405362.40..88030876.13 rows=21815 width=130) (actual time=327.725..715.359 rows=98.00 loops=1)
+   Sort Key: m.name, m."Id", d.depth
+   Presorted Key: m.name, m."Id"
+   Full-sort Groups: 3  Sort Method: quicksort  Average Memory: 29kB  Peak Memory: 29kB
+   Buffers: shared hit=261682, temp read=30799 written=1621
+   ->  Nested Loop Left Join  (cost=4033.94..88029502.36 rows=21815 width=130) (actual time=85.269..715.160 rows=98.00 loops=1)
+         Buffers: shared hit=261682, temp read=30799 written=1621
+         ->  Nested Loop  (cost=2.04..73003.94 rows=21815 width=155) (actual time=81.525..402.153 rows=98.00 loops=1)
+               Join Filter: (d.path @> m.path)
+               Rows Removed by Join Filter: 2182102
+               Buffers: shared hit=2668, temp read=30799 written=1621
+               ->  Limit  (cost=2.04..35.26 rows=20 width=106) (actual time=81.508..81.534 rows=20.00 loops=1)
+                     Buffers: shared hit=25
+                     ->  Incremental Sort  (cost=2.04..16470.98 rows=9916 width=106) (actual time=0.070..0.085 rows=20.00 loops=1)
+                           Sort Key: m.name, m."Id"
+                           Presorted Key: m.name
+                           Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 29kB  Peak Memory: 29kB
+                           Buffers: shared hit=25
+                           ->  Index Scan using "IX_departments_name" on departments m  (cost=0.42..16024.76 rows=9916 width=106) (actual time=0.028..0.049 rows=21.00 loops=1)
+                                 Filter: ((name)::text ~~* '%аналит%'::text)
+                                 Rows Removed by Filter: 10
+                                 Index Searches: 1
+                                 Buffers: shared hit=25
+               ->  Materialize  (cost=0.00..6110.47 rows=109073 width=110) (actual time=0.003..6.126 rows=109110.00 loops=20)
+                     Storage: Disk  Maximum Storage: 12965kB
+                     Buffers: shared hit=2643, temp read=30799 written=1621
+                     ->  Seq Scan on departments d  (cost=0.00..3754.10 rows=109073 width=110) (actual time=0.009..6.890 rows=109110.00 loops=1)
+                           Filter: (NOT is_deleted)
+                           Rows Removed by Filter: 2000
+                           Buffers: shared hit=2643
+         ->  Aggregate  (cost=4031.90..4031.91 rows=1 width=4) (actual time=3.191..3.191 rows=1.00 loops=98)
+               Buffers: shared hit=259014
+               ->  Seq Scan on departments child  (cost=0.00..4031.88 rows=10 width=0) (actual time=0.711..3.186 rows=8.14 loops=98)
+                     Filter: ((NOT is_deleted) AND (parent_id = d."Id"))
+                     Rows Removed by Filter: 111102
+                     Buffers: shared hit=259014
+ Planning Time: 0.166 ms
+ JIT:
+   Functions: 21
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 0.446 ms (Deform 0.231 ms), Inlining 6.434 ms, Optimization 45.977 ms, Emission 29.038 ms, Total 81.894 ms
+ Execution Time: 716.603 ms
+(42 rows)
+
+=== 4. GET /locations/top (join + group by)
+                                                                        QUERY PLAN                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=6347.83..6347.86 rows=10 width=150) (actual time=49.319..49.322 rows=10.00 loops=1)
+   Buffers: shared hit=2332
+   ->  Sort  (cost=6347.83..6352.83 rows=2000 width=150) (actual time=49.318..49.321 rows=10.00 loops=1)
+         Sort Key: (count(dl."Id")) DESC, l."Id"
+         Sort Method: top-N heapsort  Memory: 29kB
+         Buffers: shared hit=2332
+         ->  HashAggregate  (cost=6279.61..6304.61 rows=2000 width=150) (actual time=49.002..49.123 rows=2000.00 loops=1)
+               Group Key: l."Id"
+               Batches: 1  Memory Usage: 601kB
+               Buffers: shared hit=2329
+               ->  Hash Right Join  (cost=90.00..5171.99 rows=221525 width=154) (actual time=0.321..32.609 rows=221525.00 loops=1)
+                     Hash Cond: (dl.location_id = l."Id")
+                     Buffers: shared hit=2329
+                     ->  Seq Scan on department_locations dl  (cost=0.00..4499.25 rows=221525 width=32) (actual time=0.002..12.771 rows=221525.00 loops=1)
+                           Filter: (NOT is_deleted)
+                           Buffers: shared hit=2284
+                     ->  Hash  (cost=65.00..65.00 rows=2000 width=138) (actual time=0.316..0.317 rows=2000.00 loops=1)
+                           Buckets: 2048  Batches: 1  Memory Usage: 351kB
+                           Buffers: shared hit=45
+                           ->  Seq Scan on locations l  (cost=0.00..65.00 rows=2000 width=138) (actual time=0.005..0.129 rows=2000.00 loops=1)
+                                 Filter: (NOT is_deleted)
+                                 Buffers: shared hit=45
+ Planning:
+   Buffers: shared hit=147
+ Planning Time: 0.259 ms
+ Execution Time: 49.364 ms
+(26 rows)
+

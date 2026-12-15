@@ -57,6 +57,15 @@ namespace Infrastructure.Postgres.Configurations
                 .IsUnique()
                 .HasFilter("is_primary = true AND is_deleted = false")
                 .HasDatabaseName("ux_department_location_primary");
+
+            // Подсчёт активных подразделений по локации (топ и список локаций) — Index Only Scan.
+            // Индекс по FK location_id (IX_department_locations_location_id) остаётся: он нужен для проверок FK
+            // при физическом удалении локации, а там участвуют и soft-deleted строки.
+            // Объявлен явно: иначе EF посчитает FK покрытым частичным индексом ниже и удалит этот.
+            builder.HasIndex(p => p.LocationId);
+
+            builder.HasIndex(p => p.LocationId, "ix_department_locations_location_active")
+                .HasFilter("is_deleted = false");
         }
     }
 }
