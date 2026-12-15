@@ -75,7 +75,7 @@ namespace Infrastructure.Postgres.Departments.Repositories
             if (!string.IsNullOrWhiteSpace(search))
             {
                 conditions.Add("d.name ILIKE '%' || @Search || '%'");
-                parameters.Add("Search", search, DbType.String);
+                parameters.Add("Search", EscapeLikePattern(search), DbType.String);
             }
 
             parameters.Add("PageSize", pageSize, DbType.Int32);

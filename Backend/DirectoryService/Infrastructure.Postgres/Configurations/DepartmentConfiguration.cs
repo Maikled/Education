@@ -72,7 +72,18 @@ namespace Infrastructure.Postgres.Configurations
 
             builder.HasIndex(p => p.Path)
                 .HasMethod("gist")
-                .HasDatabaseName("ix_departments_path")
+                .HasDatabaseName("ix_departments_path");
+
+            builder.HasIndex(p => p.ParentId)
+                .HasDatabaseName("ix_departments_parent_id");
+
+            builder.HasIndex(p => p.Name, "ix_departments_name_trgm")
+                .HasMethod("gin")
+                .HasOperators("gin_trgm_ops");
+
+            builder.HasIndex(p => p.Slug)
+                .HasDatabaseName("ix_departments_slug")
+                .IsUnique()
                 .HasFilter("is_deleted = false");
         }
     }

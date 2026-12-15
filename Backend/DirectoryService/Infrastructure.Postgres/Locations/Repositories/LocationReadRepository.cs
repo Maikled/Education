@@ -39,17 +39,23 @@ namespace Infrastructure.Postgres.Locations.Repositories
 
         public async Task<IEnumerable<TopLocationDto>> GetTopLocationsAsync(int limit, CancellationToken cancellationToken)
         {
+            // Связи агрегируются до join: подсчёт идёт Index Only Scan по ix_department_locations_location_active,
+            // без чтения самой таблицы и без группировки по jsonb-колонке Address.
             const string sql = """
                 SELECT
-                    l."Id"       AS Id,
-                    l.name       AS Name,
-                    l."Address"  AS Address,
-                    COUNT(dl."Id")::int AS DepartmentCount
+                    l."Id"              AS Id,
+                    l.name              AS Name,
+                    l."Address"         AS Address,
+                    COALESCE(dc.cnt, 0) AS DepartmentCount
                 FROM locations l
-                LEFT JOIN department_locations dl ON l."Id" = dl.location_id AND dl.is_deleted = false
+                LEFT JOIN (
+                    SELECT location_id, COUNT(*)::int AS cnt
+                    FROM department_locations
+                    WHERE is_deleted = false
+                    GROUP BY location_id
+                ) dc ON dc.location_id = l."Id"
                 WHERE l.is_deleted = false
-                GROUP BY l."Id", l.name, l."Address"
-                ORDER BY COUNT(dl."Id") DESC, l."Id"
+                ORDER BY COALESCE(dc.cnt, 0) DESC, l."Id"
                 LIMIT @Limit
                 """;
 

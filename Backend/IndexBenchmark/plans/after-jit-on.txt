@@ -1,0 +1,247 @@
+=== 1a. GET /departments/{id}/children — запрос эндпоинта (path <@ + depth, LATERAL по parent_id)
+                                                                       QUERY PLAN                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=2383.15..2383.16 rows=5 width=113) (actual time=0.416..0.417 rows=10.00 loops=1)
+   Sort Key: d.name
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=244
+   ->  Nested Loop Left Join  (cost=131.77..2383.09 rows=5 width=113) (actual time=0.091..0.396 rows=10.00 loops=1)
+         Buffers: shared hit=241
+         ->  Nested Loop  (cost=89.10..2169.57 rows=5 width=137) (actual time=0.052..0.099 rows=10.00 loops=1)
+               Buffers: shared hit=121
+               ->  Index Scan using pk_department on departments p  (cost=0.42..8.44 rows=1 width=65) (actual time=0.013..0.014 rows=1.00 loops=1)
+                     Index Cond: ("Id" = '691de8ea-86e7-4e6d-8395-a572d980cf5e'::uuid)
+                     Filter: (NOT is_deleted)
+                     Index Searches: 1
+                     Buffers: shared hit=4
+               ->  Bitmap Heap Scan on departments d  (cost=88.68..2158.40 rows=273 width=137) (actual time=0.038..0.083 rows=10.00 loops=1)
+                     Recheck Cond: (path <@ p.path)
+                     Filter: ((NOT is_deleted) AND ((p.depth + 1) = depth))
+                     Rows Removed by Filter: 101
+                     Heap Blocks: exact=111
+                     Buffers: shared hit=117
+                     ->  Bitmap Index Scan on ix_departments_path  (cost=0.00..88.61 rows=1111 width=0) (actual time=0.025..0.025 rows=111.00 loops=1)
+                           Index Cond: (path <@ p.path)
+                           Index Searches: 1
+                           Buffers: shared hit=6
+         ->  Aggregate  (cost=42.67..42.69 rows=1 width=4) (actual time=0.029..0.029 rows=1.00 loops=10)
+               Buffers: shared hit=120
+               ->  Bitmap Heap Scan on departments child  (cost=4.37..42.65 rows=10 width=0) (actual time=0.006..0.028 rows=9.90 loops=10)
+                     Recheck Cond: (parent_id = d."Id")
+                     Filter: (NOT is_deleted)
+                     Rows Removed by Filter: 0
+                     Heap Blocks: exact=100
+                     Buffers: shared hit=120
+                     ->  Bitmap Index Scan on ix_departments_parent_id  (cost=0.00..4.37 rows=10 width=0) (actual time=0.003..0.003 rows=10.00 loops=10)
+                           Index Cond: (parent_id = d."Id")
+                           Index Searches: 10
+                           Buffers: shared hit=20
+ Planning:
+   Buffers: shared hit=308
+ Planning Time: 0.319 ms
+ Execution Time: 0.474 ms
+(39 rows)
+
+=== 1b. WHERE parent_id = ... (как в ExistChildrenAsync / прямые дети)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on departments  (cost=4.37..42.65 rows=10 width=45) (actual time=0.006..0.011 rows=10.00 loops=1)
+   Recheck Cond: (parent_id = '691de8ea-86e7-4e6d-8395-a572d980cf5e'::uuid)
+   Filter: (NOT is_deleted)
+   Heap Blocks: exact=10
+   Buffers: shared hit=12
+   ->  Bitmap Index Scan on ix_departments_parent_id  (cost=0.00..4.37 rows=10 width=0) (actual time=0.003..0.003 rows=10.00 loops=1)
+         Index Cond: (parent_id = '691de8ea-86e7-4e6d-8395-a572d980cf5e'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=2
+ Planning Time: 0.027 ms
+ Execution Time: 0.016 ms
+(11 rows)
+
+=== 2. GET /departments/{id}/ancestors (path @>)
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=48778.25..48780.98 rows=1090 width=113) (actual time=0.078..0.079 rows=4.00 loops=1)
+   Sort Key: d.depth
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=49
+   ->  Nested Loop Left Join  (cost=131.98..48723.26 rows=1090 width=113) (actual time=0.048..0.073 rows=4.00 loops=1)
+         Buffers: shared hit=46
+         ->  Nested Loop  (cost=89.30..2175.16 rows=1090 width=137) (actual time=0.041..0.044 rows=4.00 loops=1)
+               Buffers: shared hit=16
+               ->  Index Scan using pk_department on departments n  (cost=0.42..8.44 rows=1 width=61) (actual time=0.008..0.009 rows=1.00 loops=1)
+                     Index Cond: ("Id" = '079c165f-f3ed-43fe-93f7-e3dd88bc0e58'::uuid)
+                     Filter: (NOT is_deleted)
+                     Index Searches: 1
+                     Buffers: shared hit=4
+               ->  Bitmap Heap Scan on departments d  (cost=88.88..2155.83 rows=1090 width=137) (actual time=0.032..0.034 rows=4.00 loops=1)
+                     Recheck Cond: (path @> n.path)
+                     Filter: ((NOT is_deleted) AND (path <> n.path))
+                     Rows Removed by Filter: 1
+                     Heap Blocks: exact=4
+                     Buffers: shared hit=12
+                     ->  Bitmap Index Scan on ix_departments_path  (cost=0.00..88.61 rows=1111 width=0) (actual time=0.026..0.026 rows=5.00 loops=1)
+                           Index Cond: (path @> n.path)
+                           Index Searches: 1
+                           Buffers: shared hit=8
+         ->  Aggregate  (cost=42.67..42.69 rows=1 width=4) (actual time=0.007..0.007 rows=1.00 loops=4)
+               Buffers: shared hit=30
+               ->  Bitmap Heap Scan on departments child  (cost=4.37..42.65 rows=10 width=0) (actual time=0.003..0.006 rows=10.00 loops=4)
+                     Recheck Cond: (parent_id = d."Id")
+                     Filter: (NOT is_deleted)
+                     Heap Blocks: exact=22
+                     Buffers: shared hit=30
+                     ->  Bitmap Index Scan on ix_departments_parent_id  (cost=0.00..4.37 rows=10 width=0) (actual time=0.002..0.002 rows=10.00 loops=4)
+                           Index Cond: (parent_id = d."Id")
+                           Index Searches: 4
+                           Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.117 ms
+ Execution Time: 0.111 ms
+(38 rows)
+
+=== 3a. GET /departments/tree/search — селективный поиск (~10 совпадений)
+                                                                              QUERY PLAN                                                                               
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Incremental Sort  (cost=47746.98..522454.92 rows=11993 width=130) (actual time=115.705..115.822 rows=54.00 loops=1)
+   Sort Key: m.name, m."Id", d.depth
+   Presorted Key: m.name, m."Id"
+   Full-sort Groups: 2  Sort Method: quicksort  Average Memory: 29kB  Peak Memory: 29kB
+   Buffers: shared hit=661
+   ->  Nested Loop Left Join  (cost=291.20..521699.71 rows=11993 width=130) (actual time=115.429..115.774 rows=54.00 loops=1)
+         Buffers: shared hit=655
+         ->  Nested Loop  (cost=248.52..9572.52 rows=11993 width=155) (actual time=115.412..115.597 rows=54.00 loops=1)
+               Buffers: shared hit=305
+               ->  Limit  (cost=163.64..163.66 rows=11 width=106) (actual time=115.375..115.377 rows=11.00 loops=1)
+                     Buffers: shared hit=174
+                     ->  Sort  (cost=163.64..163.66 rows=11 width=106) (actual time=1.504..1.505 rows=11.00 loops=1)
+                           Sort Key: m.name, m."Id"
+                           Sort Method: quicksort  Memory: 26kB
+                           Buffers: shared hit=174
+                           ->  Bitmap Heap Scan on departments m  (cost=121.44..163.45 rows=11 width=106) (actual time=1.334..1.487 rows=11.00 loops=1)
+                                 Recheck Cond: ((name)::text ~~* '%r3-7-2-5%'::text)
+                                 Rows Removed by Index Recheck: 199
+                                 Filter: (NOT is_deleted)
+                                 Heap Blocks: exact=104
+                                 Buffers: shared hit=174
+                                 ->  Bitmap Index Scan on ix_departments_name_trgm  (cost=0.00..121.44 rows=11 width=0) (actual time=1.294..1.294 rows=210.00 loops=1)
+                                       Index Cond: ((name)::text ~~* '%r3-7-2-5%'::text)
+                                       Index Searches: 1
+                                       Buffers: shared hit=70
+               ->  Bitmap Heap Scan on departments d  (cost=84.88..844.45 rows=1090 width=110) (actual time=0.018..0.019 rows=4.91 loops=11)
+                     Recheck Cond: (path @> m.path)
+                     Filter: (NOT is_deleted)
+                     Heap Blocks: exact=43
+                     Buffers: shared hit=131
+                     ->  Bitmap Index Scan on ix_departments_path  (cost=0.00..84.61 rows=1111 width=0) (actual time=0.017..0.017 rows=4.91 loops=11)
+                           Index Cond: (path @> m.path)
+                           Index Searches: 11
+                           Buffers: shared hit=88
+         ->  Aggregate  (cost=42.67..42.69 rows=1 width=4) (actual time=0.003..0.003 rows=1.00 loops=54)
+               Buffers: shared hit=350
+               ->  Bitmap Heap Scan on departments child  (cost=4.37..42.65 rows=10 width=0) (actual time=0.001..0.002 rows=8.15 loops=54)
+                     Recheck Cond: (parent_id = d."Id")
+                     Filter: (NOT is_deleted)
+                     Heap Blocks: exact=242
+                     Buffers: shared hit=350
+                     ->  Bitmap Index Scan on ix_departments_parent_id  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=8.15 loops=54)
+                           Index Cond: (parent_id = d."Id")
+                           Index Searches: 54
+                           Buffers: shared hit=108
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.308 ms
+ JIT:
+   Functions: 25
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 0.487 ms (Deform 0.250 ms), Inlining 39.568 ms, Optimization 45.992 ms, Emission 28.322 ms, Total 114.369 ms
+ Execution Time: 124.167 ms
+(53 rows)
+
+=== 3b. GET /departments/tree/search — широкий поиск (~10% строк совпадает)
+                                                                                   QUERY PLAN                                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Incremental Sort  (cost=47284.00..943551.40 rows=21806 width=130) (actual time=68.626..69.103 rows=98.00 loops=1)
+   Sort Key: m.name, m."Id", d.depth
+   Presorted Key: m.name, m."Id"
+   Full-sort Groups: 3  Sort Method: quicksort  Average Memory: 29kB  Peak Memory: 29kB
+   Buffers: shared hit=913
+   ->  Nested Loop Left Join  (cost=126.40..942178.26 rows=21806 width=130) (actual time=68.275..69.073 rows=98.00 loops=1)
+         Buffers: shared hit=913
+         ->  Nested Loop  (cost=83.73..11014.61 rows=21806 width=155) (actual time=68.258..68.599 rows=98.00 loops=1)
+               Buffers: shared hit=277
+               ->  Limit  (cost=2.04..35.27 rows=20 width=106) (actual time=68.209..68.212 rows=20.00 loops=1)
+                     Buffers: shared hit=25
+                     ->  Incremental Sort  (cost=2.04..16470.36 rows=9912 width=106) (actual time=0.110..0.111 rows=20.00 loops=1)
+                           Sort Key: m.name, m."Id"
+                           Presorted Key: m.name
+                           Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 29kB  Peak Memory: 29kB
+                           Buffers: shared hit=25
+                           ->  Index Scan using "IX_departments_name" on departments m  (cost=0.42..16024.32 rows=9912 width=106) (actual time=0.035..0.086 rows=21.00 loops=1)
+                                 Filter: ((name)::text ~~* '%аналит%'::text)
+                                 Rows Removed by Filter: 10
+                                 Index Searches: 1
+                                 Buffers: shared hit=25
+               ->  Bitmap Heap Scan on departments d  (cost=81.68..538.07 rows=1090 width=110) (actual time=0.018..0.019 rows=4.90 loops=20)
+                     Recheck Cond: (path @> m.path)
+                     Filter: (NOT is_deleted)
+                     Heap Blocks: exact=98
+                     Buffers: shared hit=252
+                     ->  Bitmap Index Scan on ix_departments_path  (cost=0.00..81.41 rows=1111 width=0) (actual time=0.016..0.016 rows=4.90 loops=20)
+                           Index Cond: (path @> m.path)
+                           Index Searches: 20
+                           Buffers: shared hit=154
+         ->  Aggregate  (cost=42.67..42.69 rows=1 width=4) (actual time=0.005..0.005 rows=1.00 loops=98)
+               Buffers: shared hit=636
+               ->  Bitmap Heap Scan on departments child  (cost=4.37..42.65 rows=10 width=0) (actual time=0.002..0.004 rows=8.14 loops=98)
+                     Recheck Cond: (parent_id = d."Id")
+                     Filter: (NOT is_deleted)
+                     Rows Removed by Filter: 0
+                     Heap Blocks: exact=440
+                     Buffers: shared hit=636
+                     ->  Bitmap Index Scan on ix_departments_parent_id  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=8.16 loops=98)
+                           Index Cond: (parent_id = d."Id")
+                           Index Searches: 98
+                           Buffers: shared hit=196
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.211 ms
+ JIT:
+   Functions: 23
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 0.406 ms (Deform 0.181 ms), Inlining 6.223 ms, Optimization 37.710 ms, Emission 24.171 ms, Total 68.509 ms
+ Execution Time: 69.556 ms
+(50 rows)
+
+=== 4. GET /locations/top (join + group by)
+                                                                        QUERY PLAN                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=6347.83..6347.86 rows=10 width=150) (actual time=50.140..50.147 rows=10.00 loops=1)
+   Buffers: shared hit=2332
+   ->  Sort  (cost=6347.83..6352.83 rows=2000 width=150) (actual time=50.139..50.146 rows=10.00 loops=1)
+         Sort Key: (count(dl."Id")) DESC, l."Id"
+         Sort Method: top-N heapsort  Memory: 29kB
+         Buffers: shared hit=2332
+         ->  HashAggregate  (cost=6279.61..6304.61 rows=2000 width=150) (actual time=49.830..49.957 rows=2000.00 loops=1)
+               Group Key: l."Id"
+               Batches: 1  Memory Usage: 601kB
+               Buffers: shared hit=2329
+               ->  Hash Right Join  (cost=90.00..5171.99 rows=221525 width=154) (actual time=0.359..33.496 rows=221525.00 loops=1)
+                     Hash Cond: (dl.location_id = l."Id")
+                     Buffers: shared hit=2329
+                     ->  Seq Scan on department_locations dl  (cost=0.00..4499.25 rows=221525 width=32) (actual time=0.005..12.911 rows=221525.00 loops=1)
+                           Filter: (NOT is_deleted)
+                           Buffers: shared hit=2284
+                     ->  Hash  (cost=65.00..65.00 rows=2000 width=138) (actual time=0.351..0.356 rows=2000.00 loops=1)
+                           Buckets: 2048  Batches: 1  Memory Usage: 351kB
+                           Buffers: shared hit=45
+                           ->  Seq Scan on locations l  (cost=0.00..65.00 rows=2000 width=138) (actual time=0.004..0.150 rows=2000.00 loops=1)
+                                 Filter: (NOT is_deleted)
+                                 Buffers: shared hit=45
+ Planning:
+   Buffers: shared hit=167
+ Planning Time: 0.360 ms
+ Execution Time: 50.174 ms
+(26 rows)
+

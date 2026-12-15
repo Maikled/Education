@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Infrastructure.Postgres.Cleanup;
 using Microsoft.Extensions.Configuration;
+using Npgsql;
 
 namespace Infrastructure.Postgres
 {
@@ -29,6 +30,8 @@ namespace Infrastructure.Postgres
             services.AddScoped<SoftDeleteCleaner>();
             services.AddHostedService<SoftDeleteCleanupService>();
 
+            connectionString = DisableJit(connectionString);
+
             services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
             SqlMapper.AddTypeHandler(new JsonTypeHandler<AddressDto>());
             services.AddSingleton<DapperContextFactory>((options) => new DapperContextFactory(connectionString, options.GetRequiredService<ILoggerFactory>()));
@@ -44,6 +47,21 @@ namespace Infrastructure.Postgres
             services.AddScoped<ILocationReadRepository, LocationReadRepository>();
 
             return services;
+        }
+
+        /// <summary>
+        /// Отключает JIT для сессий приложения. Запросы сервиса короткие, а из-за завышенной оценки
+        /// селективности ltree-операторов их стоимость превышает jit_above_cost — компиляция
+        /// занимала до ~100 мс при выполнении плана за 1–3 мс.
+        /// </summary>
+        private static string DisableJit(string connectionString)
+        {
+            var builder = new NpgsqlConnectionStringBuilder(connectionString);
+
+            if (builder.Options?.Contains("jit", StringComparison.OrdinalIgnoreCase) != true)
+                builder.Options = string.IsNullOrWhiteSpace(builder.Options) ? "-c jit=off" : $"{builder.Options} -c jit=off";
+
+            return builder.ConnectionString;
         }
     }
 }
